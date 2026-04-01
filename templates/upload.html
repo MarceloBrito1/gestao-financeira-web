@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Upload de Arquivos — Gestão Financeira{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2 class="page-title"><i class="fas fa-upload me-2 text-primary"></i>Upload de Arquivos</h2>
+  <p class="text-muted">Envie extratos bancários ou relatórios fiscais</p>
+</div>
+
+<!-- Upload Form -->
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white border-bottom">
+    <h6 class="mb-0 fw-semibold"><i class="fas fa-plus-circle me-2 text-primary"></i>Novo Arquivo</h6>
+  </div>
+  <div class="card-body">
+    <form method="POST" enctype="multipart/form-data" id="uploadForm">
+      <div class="drop-zone mb-3" id="dropZone">
+        <div class="drop-zone__content" id="dropContent">
+          <i class="fas fa-cloud-upload-alt fa-3x mb-3 text-primary opacity-75"></i>
+          <p class="mb-1 fw-semibold">Arraste e solte seu arquivo aqui</p>
+          <p class="text-muted small mb-3">ou clique para selecionar</p>
+          <input
+            type="file"
+            name="file"
+            id="fileInput"
+            accept=".csv,.xlsx,.xls,.pdf"
+            class="d-none"
+            required
+          >
+          <button type="button" class="btn btn-outline-primary btn-sm" onclick="document.getElementById('fileInput').click()">
+            <i class="fas fa-folder-open me-1"></i> Selecionar Arquivo
+          </button>
+        </div>
+        <div id="filePreview" class="drop-zone__preview d-none">
+          <i class="fas fa-file-alt fa-2x text-primary me-3"></i>
+          <span id="fileName" class="fw-semibold"></span>
+          <button type="button" class="btn btn-sm btn-outline-danger ms-3" onclick="clearFile()">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="row g-3 align-items-end">
+        <div class="col-md-6">
+          <label for="file_type" class="form-label fw-semibold text-secondary">Tipo de Arquivo</label>
+          <select name="file_type" id="file_type" class="form-select">
+            <option value="extrato">Extrato Bancário</option>
+            <option value="relatorio_fiscal">Relatório Fiscal</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <button type="submit" class="btn btn-primary w-100" id="submitBtn" disabled>
+            <i class="fas fa-upload me-2"></i>Enviar Arquivo
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Files Table -->
+<div class="card shadow-sm">
+  <div class="card-header bg-white border-bottom">
+    <h6 class="mb-0 fw-semibold"><i class="fas fa-folder me-2 text-primary"></i>Arquivos Enviados ({{ files|length }})</h6>
+  </div>
+  <div class="card-body p-0">
+    {% if files %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Arquivo</th>
+            <th>Tipo</th>
+            <th>Data de Envio</th>
+            <th>Status</th>
+            <th class="text-center">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in files %}
+          <tr>
+            <td>
+              <i class="fas fa-file-{% if f.original_name.endswith('.pdf') %}pdf text-danger{% elif f.original_name.endswith('.csv') %}csv text-success{% else %}excel text-success{% endif %} me-2"></i>
+              {{ f.original_name }}
+            </td>
+            <td>
+              <span class="badge bg-secondary">
+                {% if f.file_type == 'extrato' %}Extrato Bancário{% else %}Relatório Fiscal{% endif %}
+              </span>
+            </td>
+            <td class="text-muted small">{{ f.uploaded_at.strftime('%d/%m/%Y %H:%M') }}</td>
+            <td>
+              {% if f.processed %}
+                <span class="badge bg-success"><i class="fas fa-check me-1"></i>Processado</span>
+              {% else %}
+                <span class="badge bg-warning text-dark"><i class="fas fa-clock me-1"></i>Não processado</span>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              <form method="POST" action="{{ url_for('delete_file', file_id=f.id) }}" class="d-inline"
+                    onsubmit="return confirm('Tem certeza que deseja excluir este arquivo e todas as suas transações?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="fas fa-folder-open fa-3x mb-3 opacity-25"></i>
+      <p class="mb-0">Nenhum arquivo enviado ainda. Use o formulário acima para começar.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const dropContent = document.getElementById('dropContent');
+  const filePreview = document.getElementById('filePreview');
+  const fileNameEl = document.getElementById('fileName');
+  const submitBtn = document.getElementById('submitBtn');
+
+  function showFile(file) {
+    if (file) {
+      fileNameEl.textContent = file.name;
+      dropContent.classList.add('d-none');
+      filePreview.classList.remove('d-none');
+      submitBtn.disabled = false;
+    }
+  }
+
+  function clearFile() {
+    fileInput.value = '';
+    filePreview.classList.add('d-none');
+    dropContent.classList.remove('d-none');
+    submitBtn.disabled = true;
+  }
+
+  fileInput.addEventListener('change', () => showFile(fileInput.files[0]));
+
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInput.files = dt.files;
+      showFile(file);
+    }
+  });
+</script>
+{% endblock %}
